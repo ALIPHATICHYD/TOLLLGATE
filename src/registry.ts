@@ -153,7 +153,7 @@ async function checkLive(badge: string): Promise<BadgeStatus> {
 }
 
 /** Offline fixtures, only used when REGISTRY_MODE=mock (tests and UI work without network). */
-export const mockAgents: Record<string, Partial<BadgeStatus>> = {};
+export const mockAgents: Record<string, Partial<BadgeStatus>> = process.env.MOCK_AGENTS ? JSON.parse(process.env.MOCK_AGENTS) : {};
 
 export async function checkBadge(badge: string, opts: { fresh?: boolean } = {}): Promise<BadgeStatus> {
   const hit = cache.get(badge);
