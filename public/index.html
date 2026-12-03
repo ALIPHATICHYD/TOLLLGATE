@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tollgate · owner dashboard</title>
+<style>
+  :root {
+    --bg: #0d0f12; --panel: #151920; --line: #242a33; --text: #e7eaee; --mute: #8a94a3;
+    --ok: #3ecf8e; --okbg: rgba(62,207,142,.12); --no: #ff5d5d; --nobg: rgba(255,93,93,.12);
+    --accent: #f5c542; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--line); }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -.01em; }
+  .logo svg { width: 28px; height: 28px; }
+  .tag { color: var(--mute); font-size: 13px; }
+  .spacer { flex: 1; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); color: var(--mute); }
+  .chip.ok { color: var(--ok); border-color: rgba(62,207,142,.35); background: var(--okbg); }
+  .chip.no { color: var(--no); border-color: rgba(255,93,93,.35); background: var(--nobg); }
+  main { display: grid; grid-template-columns: 1fr 360px; gap: 20px; padding: 20px 28px 40px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .stat b { display: block; font-size: 26px; font-weight: 650; letter-spacing: -.02em; }
+  .stat span { color: var(--mute); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  section h2 { margin: 0; padding: 12px 16px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--mute); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 9px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { color: var(--mute); font-weight: 500; font-size: 12px; }
+  tr.new { animation: flash 1.6s ease-out; }
+  @keyframes flash { from { background: rgba(245,197,66,.18); } to { background: transparent; } }
+  .pill { font-size: 11px; font-weight: 700; letter-spacing: .06em; padding: 3px 8px; border-radius: 6px; }
+  .pill.paid { color: var(--ok); background: var(--okbg); }
+  .pill.deny { color: var(--no); background: var(--nobg); }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .mute { color: var(--mute); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .side { display: flex; flex-direction: column; gap: 20px; }
+  .agent { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .agent:last-child { border-bottom: 0; }
+  .agent .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  button { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  button:hover { border-color: var(--mute); }
+  button.danger { color: var(--no); border-color: rgba(255,93,93,.35); }
+  button.primary { color: #111; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  .pad { padding: 12px 16px; }
+  .hash { word-break: break-all; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; max-width: 560px; padding: 22px 24px; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h3 { margin-top: 0; }
+  dialog ol { padding-left: 18px; color: #c9cfd8; }
+  .empty { padding: 28px 16px; text-align: center; color: var(--mute); }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 32 32" fill="none"><rect x="3" y="6" width="5" height="22" rx="1.5" fill="#f5c542"/><rect x="24" y="6" width="5" height="22" rx="1.5" fill="#f5c542"/><rect x="8" y="12" width="16" height="3.5" rx="1.2" fill="#e7eaee"/><circle cx="16" cy="22" r="3.2" stroke="#3ecf8e" stroke-width="2"/></svg>
+    Tollgate
+  </div>
+  <div class="tag">A bouncer and a till for AI agents · Concordium testnet</div>
+  <div class="spacer"></div>
+  <span id="chain" class="chip">checking receipt chain…</span>
+  <span id="seller" class="chip">seller</span>
+</header>
+
+<main>
+  <div class="stats">
+    <div class="stat"><span>Calls decided</span><b id="s-total">0</b></div>
+    <div class="stat"><span>Served &amp; paid</span><b id="s-paid" style="color:var(--ok)">0</b></div>
+    <div class="stat"><span>Refused</span><b id="s-deny" style="color:var(--no)">0</b></div>
+    <div class="stat"><span>Earned (CCD)</span><b id="s-earned">0</b></div>
+  </div>
+
+  <section>
+    <h2>Live decisions <span class="mute" style="text-transform:none;letter-spacing:0">· every row is a hash-chained receipt</span></h2>
+    <table>
+      <thead><tr><th>#</th><th>Time</th><th>Agent</th><th>Decision</th><th>Why</th><th>Amount</th><th>Proof</th></tr></thead>
+      <tbody id="log"></tbody>
+    </table>
+    <div id="log-empty" class="empty">No calls yet. Run <span class="mono">npm run agent</span> or <span class="mono">npm run agent:unverified</span>.</div>
+  </section>
+
+  <div class="side">
+    <section>
+      <h2>Agents seen</h2>
+      <div id="agents"><div class="empty">None yet</div></div>
+    </section>
+    <section>
+      <h2>On-chain anchors</h2>
+      <div class="pad mute" style="font-size:13px">The receipt-chain head is written to Concordium (RegisterData) so the log can't be quietly rewritten.</div>
+      <div id="anchors"></div>
+      <div class="pad"><button class="primary" id="anchor-btn">Anchor head now</button> <span id="anchor-msg" class="mute"></span></div>
+    </section>
+    <section>
+      <h2>Policy</h2>
+      <div class="pad" id="policy" style="font-size:13px"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="trace">
+  <h3>Accountable owner</h3>
+  <p class="mono hash" id="trace-owner"></p>
+  <p>This agent's badge is a CIS-8004 token in the Concordium Agent Registry. Its owner account was opened with a Concordium ID, so a verified human stands behind it. Tollgate stores the account address and nothing else.</p>
+  <p><b>Lawful route back to a person</b> (Tollgate can't do this itself):</p>
+  <ol>
+    <li>A competent authority obtains a legal order naming the account above.</li>
+    <li>The identity provider that issued the credential, together with Concordium's Privacy Guardians, decrypts the identity behind that account. No single party can do this alone.</li>
+    <li>The receipts here, anchored on-chain, show what that agent did and when.</li>
+  </ol>
+  <p class="mute">Until then, the owner stays private. That is the point.</p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const short = (s, a = 6, b = 4) => (s && s.length > a + b + 1 ? `${s.slice(0, a)}…${s.slice(-b)}` : s || "–");
+const ccd = (micro) => (Number(micro) / 1e6).toLocaleString("en-GB", { maximumFractionDigits: 6 });
+const tx = (h) => `https://ccdexplorer.io/testnet/transaction/${h}`;
+const acct = (a) => `https://ccdexplorer.io/testnet/account/${a}`;
+const admin = () => ({ "content-type": "application/json", "x-admin-token": localStorage.getItem("tollgate-admin") || "" });
+let receipts = [];
+
+function row(r, fresh) {
+  const tr = document.createElement("tr");
+  if (fresh) tr.className = "new";
+  tr.innerHTML = `
+    <td class="mono mute">${r.seq}</td>
+    <td class="mono mute">${new Date(r.ts).toLocaleTimeString()}</td>
+    <td class="mono">${r.badge ? short(r.badge) : '<span class="mute">anonymous</span>'}</td>
+    <td><span class="pill ${r.decision}">${r.decision === "paid" ? "SERVED" : "REFUSED"}</span></td>
+    <td style="max-width:320px">${r.reason}</td>
+    <td class="mono">${r.decision === "paid" ? ccd(r.amount) + " CCD" : "–"}</td>
+    <td class="mono">${r.txHash ? `<a target="_blank" href="${tx(r.txHash)}">tx ↗</a>` : ""} <span class="mute" title="${r.hash}">#${r.hash.slice(0, 6)}</span></td>`;
+  return tr;
+}
+
+function renderStats() {
+  const paid = receipts.filter((r) => r.decision === "paid");
+  $("s-total").textContent = receipts.length;
+  $("s-paid").textContent = paid.length;
+  $("s-deny").textContent = receipts.length - paid.length;
+  $("s-earned").textContent = ccd(paid.reduce((a, r) => a + Number(r.amount), 0));
+  $("log-empty").style.display = receipts.length ? "none" : "block";
+}
+
+async function loadReceipts() {
+  receipts = await (await fetch("/api/receipts")).json();
+  const body = $("log");
+  body.innerHTML = "";
+  receipts.forEach((r) => body.appendChild(row(r)));
+  renderStats();
+}
+
+async function loadChain() {
+  const v = await (await fetch("/api/receipts/verify")).json();
+  const el = $("chain");
+  el.className = "chip " + (v.ok ? "ok" : "no");
+  el.textContent = v.ok ? `✓ chain intact · ${v.count} receipts` : `✗ chain broken at #${v.brokenAt}`;
+}
+
+async function loadAgents() {
+  const { agents, blocked } = await (await fetch("/api/agents")).json();
+  const blockedSet = new Set(blocked.map((b) => b.badge));
+  const box = $("agents");
+  if (!agents.length) return (box.innerHTML = '<div class="empty">None yet</div>');
+  box.innerHTML = "";
+  for (const a of agents) {
+    const d = document.createElement("div");
+    d.className = "agent";
+    const isBlocked = blockedSet.has(a.badge);
+    d.innerHTML = `
+      <div class="row"><span class="mono">${short(a.badge, 10, 6)}</span>
+        <span>${isBlocked ? '<span class="chip no">blocked</span>' : ""}</span></div>
+      <div class="mute" style="margin:4px 0 8px">${a.paid} served · ${a.denied} refused</div>
+      <div class="row">
+        ${a.owner ? `<button data-owner="${a.owner}" class="trace">Accountable owner</button>` : '<span class="mute">owner unknown</span>'}
+        <button class="${isBlocked ? "" : "danger"}" data-badge="${a.badge}" data-blocked="${isBlocked}">${isBlocked ? "Unblock" : "Block"}</button>
+      </div>`;
+    box.appendChild(d);
+  }
+  box.querySelectorAll("button.trace").forEach((b) => (b.onclick = () => {
+    $("trace-owner").innerHTML = `<a target="_blank" href="${acct(b.dataset.owner)}">${b.dataset.owner} ↗</a>`;
+    $("trace").showModal();
+  }));
+  box.querySelectorAll("button[data-badge]").forEach((b) => (b.onclick = async () => {
+    const r = b.dataset.blocked === "true"
+      ? await fetch(`/api/block/${encodeURIComponent(b.dataset.badge)}`, { method: "DELETE", headers: admin() })
+      : await fetch("/api/block", { method: "POST", headers: admin(), body: JSON.stringify({ badge: b.dataset.badge, reason: "blocked from dashboard" }) });
+    if (r.status === 401) { localStorage.setItem("tollgate-admin", prompt("Admin token") || ""); return; }
+    loadAgents();
+  }));
+}
+
+async function loadAnchors() {
+  const list = await (await fetch("/api/anchors")).json();
+  $("anchors").innerHTML = list.length
+    ? list.slice(0, 5).map((a) => `<div class="agent"><div class="row"><span>up to receipt #${a.seq}</span><a target="_blank" href="${a.explorer}">CCDExplorer ↗</a></div><div class="mono mute hash">${a.head}</div></div>`).join("")
+    : '<div class="empty">Not anchored yet</div>';
+}
+
+async function loadConfig() {
+  const c = await (await fetch("/api/config")).json();
+  $("seller").innerHTML = `seller <a target="_blank" href="${c.sellerExplorer}">${short(c.seller)}</a>`;
+  $("policy").innerHTML = `
+    <div>Price: <b>${c.priceCcd} CCD</b> per call, x402 on Concordium</div>
+    <div>Fees: sponsored by <a target="_blank" href="${c.sponsorExplorer}" class="mono">${short(c.sponsor)}</a></div>
+    <div>Budget: <b>${c.dailyBudgetCcd} CCD</b> per agent per day <span class="mute">(app-enforced; protocol-enforced once Protocol-Level Locks ship)</span></div>
+    <div>Identity: Verified by Concordium badge, checked live via the Agent Registry MCP server</div>
+    <div>Payer must be the badge's accountable owner</div>
+    <div>Anchor: every ${c.anchorEvery || "∞"} receipts</div>`;
+}
+
+$("anchor-btn").onclick = async () => {
+  $("anchor-msg").textContent = "anchoring… (~10s for finality)";
+  const r = await fetch("/api/anchor", { method: "POST", headers: admin() });
+  if (r.status === 401) { localStorage.setItem("tollgate-admin", prompt("Admin token") || ""); $("anchor-msg").textContent = ""; return; }
+  const j = await r.json();
+  $("anchor-msg").textContent = j.error || j.message || "anchored ✓";
+  loadAnchors();
+};
+
+const es = new EventSource("/api/events");
+es.onmessage = (e) => {
+  const r = JSON.parse(e.data);
+  receipts.unshift(r);
+  $("log").prepend(row(r, true));
+  renderStats(); loadChain(); loadAgents();
+  if (r.seq % 10 === 0) setTimeout(loadAnchors, 15000);
+};
+
+loadConfig(); loadReceipts(); loadChain(); loadAgents(); loadAnchors();
+</script>
+</body>
+</html>
